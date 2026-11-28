@@ -513,7 +513,7 @@ const Engine = (() => {
     const al = [], cat = label.category;
     if (cat === "flagged") al.push({ level: "high", title: "Adresse signalée", text: `Cette adresse est étiquetée « ${label.name} » (source : ${label.source}).` });
     if (cat === "exchange" || cat === "service") al.push({ level: "info", title: "Adresse de service", text: "Exchange ou très gros volume : les flux mélangent de nombreux utilisateurs, l'analyse individuelle s'arrête généralement ici." });
-    cps.filter(c => ["mixer", "flagged"].includes(c.label.category)).slice(0, 5).forEach(c =>
+    cps.filter(c => ["mixer", "flagged"].includes(c.label.category)).slice(0, 3).forEach(c =>
       al.push({ level: "high", title: `Interaction avec ${CATEGORIES[c.label.category].toLowerCase()}`, text: `${c.label.name || c.address} — ${c.count} transfert(s).`, address: c.address }));
     const br = cps.filter(c => c.label.category === "bridge");
     if (br.length) al.push({ level: "medium", title: "Passage par un bridge", text: "Des fonds ont changé de blockchain via : " + br.slice(0, 4).map(b => b.label.name || b.address.slice(0, 10)).join(", ") + ". Continue la piste sur l'autre réseau." });
@@ -523,8 +523,10 @@ const Engine = (() => {
     trs.forEach(t => [t.from, t.to].forEach(a => { if (a && a !== addr && a.length >= 12) seen.add(a); }));
     const look = {};
     seen.forEach(a => { const k = a.slice(0, 6).toLowerCase() + "|" + a.slice(-4).toLowerCase(); (look[k] = look[k] || []).push(a); });
-    Object.values(look).filter(g => g.length > 1).forEach(g => al.push({ level: "high", title: "Adresses sosies détectées",
-      text: "Ces adresses commencent et finissent pareil : " + g.slice(0, 3).join(" / ") + ". Une seule est probablement légitime : vérifie l'adresse en entier avant tout envoi.", address: g[0] }));
+    const groups = Object.values(look).filter(g => g.length > 1);
+    if (groups.length) al.push({ level: "high", title: `Adresses sosies détectées (${groups.length} groupe${groups.length > 1 ? "s" : ""})`,
+      text: "Des adresses commencent et finissent pareil (empoisonnement d'adresse). Exemple : " + groups[0].slice(0, 2).join(" / ") +
+        (groups.length > 1 ? ` (+${groups.length - 1} autre(s) groupe(s))` : "") + ". Une seule par groupe est probablement légitime : vérifie l'adresse en entier avant tout envoi.", address: groups[0][0] });
     const big = trs.filter(t => (t.usd || 0) >= 100000).sort((a, b) => b.usd - a.usd);
     if (big.length) al.push({ level: "info", title: "Mouvements importants", text: `${big.length} transfert(s) ≥ 100 000 $ ; le plus gros : ${big[0].value.toLocaleString("fr-FR", { maximumFractionDigits: 4 })} ${big[0].asset} (~${Math.round(big[0].usd).toLocaleString("fr-FR")} $).` });
     const ins = trs.filter(t => t.to === addr && (t.usd || 0) > 1000), outs = trs.filter(t => t.from === addr && (t.usd || 0) > 1000);
